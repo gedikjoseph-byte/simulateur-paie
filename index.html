@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Simulateur Paie Expert - Joseph Gedik</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --cadre: #8e44ad;
+            --noncadre: #2980b9;
+            --danger: #e74c3c;
+            --success: #27ae60;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; display: flex; justify-content: center; padding: 20px; }
+        .card { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 8px 30px rgba(0,0,0,0.1); width: 100%; max-width: 550px; }
+        .header { text-align: center; border-bottom: 2px solid #eee; margin-bottom: 20px; padding-bottom: 10px; }
+        
+        .status-selector { display: flex; gap: 10px; margin-bottom: 20px; }
+        .btn { flex: 1; padding: 12px; border: 2px solid #ddd; border-radius: 8px; cursor: pointer; text-align: center; font-weight: bold; transition: 0.3s; }
+        .active-nc { background: var(--noncadre); color: white; border-color: var(--noncadre); }
+        .active-c { background: var(--cadre); color: white; border-color: var(--cadre); }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #555; }
+        input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+
+        .details { background: #fafafa; border: 1px solid #eee; border-radius: 10px; padding: 15px; margin-top: 15px; }
+        .line { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+        .line.bold { font-weight: bold; border-top: 1px solid #ddd; padding-top: 8px; margin-top: 8px; }
+        .line.tax { color: var(--danger); }
+        
+        .final-box { background: var(--success); color: white; padding: 15px; border-radius: 10px; text-align: center; margin-top: 20px; font-size: 24px; font-weight: bold; }
+        .footer { text-align: center; font-size: 11px; color: #999; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header">
+        <h2>Simulateur Paie Pro 2026</h2>
+        <p>Expertise RH : Joseph Gedik</p>
+    </div>
+
+    <div class="status-selector">
+        <div id="btnNC" class="btn active-nc" onclick="updateStatut('non-cadre')">Non-Cadre</div>
+        <div id="btnC" class="btn" onclick="updateStatut('cadre')">Cadre</div>
+    </div>
+
+    <div class="grid">
+        <div class="input-group">
+            <label>Taux Horaire Brut (€)</label>
+            <input type="number" id="tauxH" value="12.5" oninput="calculer()">
+        </div>
+        <div class="input-group">
+            <label>Heures Normales (max 151.67)</label>
+            <input type="number" id="heuresN" value="151.67" oninput="calculer()">
+        </div>
+        <div class="input-group">
+            <label>Heures Sup (majoration 25%)</label>
+            <input type="number" id="heuresS" value="0" oninput="calculer()">
+        </div>
+        <div class="input-group">
+            <label>Prélèvement à la Source (%)</label>
+            <input type="number" id="pas" value="0" oninput="calculer()">
+        </div>
+    </div>
+
+    <div class="details">
+        <div class="line"><span>Salaire Brut Total</span> <span id="brutTotal">0.00</span> €</div>
+        <div class="line" style="color: #2980b9;"><span>Dont Heures Sup Brut</span> <span id="brutSup">0.00</span> €</div>
+        <hr>
+        <div class="line"><span>Cotisations URSSAF & Sociales</span> <span id="cotis">0.00</span> €</div>
+        <div class="line"><span>Retraite (Base & Compl.)</span> <span id="retraite">0.00</span> €</div>
+        <div class="line"><span>CSG / CRDS</span> <span id="csg">0.00</span> €</div>
+        <div class="line bold"><span>Net Avant Impôt</span> <span id="netAvant">0.00</span> €</div>
+        <div class="line tax"><span>Impôt sur le Revenu (PAS)</span> <span id="montantImpot">0.00</span> €</div>
+    </div>
+
+    <div class="final-box">
+        NET À PAYER : <span id="netFinal">0.00</span> €
+    </div>
+
+    <div class="footer">
+        Simulateur intégrant la réduction de cotisations sur heures sup.<br>
+        © Joseph Gedik - RH & Tech
+    </div>
+</div>
+
+<script>
+    let statut = 'non-cadre';
+
+    function updateStatut(s) {
+        statut = s;
+        document.getElementById('btnNC').className = 'btn ' + (s === 'non-cadre' ? 'active-nc' : '');
+        document.getElementById('btnC').className = 'btn ' + (s === 'cadre' ? 'active-c' : '');
+        calculer();
+    }
+
+    function calculer() {
+        const tauxH = parseFloat(document.getElementById('tauxH').value) || 0;
+        const heuresN = parseFloat(document.getElementById('heuresN').value) || 0;
+        const heuresS = parseFloat(document.getElementById('heuresS').value) || 0;
+        const pasTaux = parseFloat(document.getElementById('pas').value) || 0;
+
+        // 1. Calcul des Bruts
+        const brutNormal = tauxH * heuresN;
+        const brutSup = heuresS * (tauxH * 1.25); // Majoration 25%
+        const brutTotal = brutNormal + brutSup;
+
+        // 2. Taux de cotisations selon statut
+        const tauxCharges = statut === 'cadre' ? 0.25 : 0.22;
+        
+        // 3. Ventilation (Simplifiée pour le simulateur)
+        let totalCotisations = brutTotal * tauxCharges;
+        
+        // RÉDUCTION HEURES SUP : En France, les cotisations salariales sur HS sont réduites (~11.31%)
+        const reductionHS = brutSup * 0.1131;
+        totalCotisations -= reductionHS;
+
+        const urssafPart = totalCotisations * 0.15;
+        const retraitePart = totalCotisations * 0.45;
+        const csgPart = totalCotisations * 0.40;
+
+        const netAvant = brutTotal - totalCotisations;
+        const montantImpot = netAvant * (pasTaux / 100);
+        const netFinal = netAvant - montantImpot;
+
+        // Affichage
+        document.getElementById('brutTotal').innerText = brutTotal.toFixed(2);
+        document.getElementById('brutSup').innerText = brutSup.toFixed(2);
+        document.getElementById('cotis').innerText = "-" + urssafPart.toFixed(2);
+        document.getElementById('retraite').innerText = "-" + retraitePart.toFixed(2);
+        document.getElementById('csg').innerText = "-" + csgPart.toFixed(2);
+        document.getElementById('netAvant').innerText = netAvant.toFixed(2);
+        document.getElementById('montantImpot').innerText = "-" + montantImpot.toFixed(2);
+        document.getElementById('netFinal').innerText = netFinal.toFixed(2);
+    }
+    calculer();
+</script>
+
+</body>
+</html>
